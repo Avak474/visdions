@@ -1,0 +1,3261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VisionX | VR Real-Estate Environmental & Disaster Risk Digital Twin</title>
+  <meta name="description" content="Immersive Virtual Reality real-estate digital twin platform for comprehensive environmental, infrastructural, and natural disaster risk visualization in developing urban localities." />
+
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js & Addons CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    /* ==========================================================================
+       VisionX - Design System & Styling
+       ========================================================================== */
+    :root {
+      --bg-primary: #080c14;
+      --bg-secondary: rgba(14, 22, 36, 0.85);
+      --bg-glass: rgba(16, 26, 44, 0.75);
+      --bg-glass-card: rgba(22, 34, 56, 0.65);
+      --bg-glass-hover: rgba(32, 48, 78, 0.85);
+      --border-glass: rgba(255, 255, 255, 0.12);
+      --border-glass-glow: rgba(56, 189, 248, 0.35);
+
+      --accent-cyan: #38bdf8;
+      --accent-cyan-glow: rgba(56, 189, 248, 0.45);
+      --accent-emerald: #10b981;
+      --accent-emerald-glow: rgba(16, 185, 129, 0.4);
+      --accent-amber: #f59e0b;
+      --accent-amber-glow: rgba(245, 158, 11, 0.4);
+      --accent-rose: #f43f5e;
+      --accent-rose-glow: rgba(244, 63, 94, 0.45);
+      --accent-indigo: #6366f1;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --risk-low: #10b981;
+      --risk-mod: #eab308;
+      --risk-high: #f97316;
+      --risk-crit: #ef4444;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+
+      --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+      --shadow-glow: 0 0 20px rgba(56, 189, 248, 0.25);
+      --blur-strong: blur(16px);
+      --blur-medium: blur(10px);
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-heading: 'Outfit', 'Inter', sans-serif;
+      --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 3D Canvas Viewport */
+    #canvas-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Crosshair for walk mode */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 4px rgba(0,0,0,0.8);
+    }
+    #crosshair::before { top: 4px; left: 0; width: 10px; height: 2px; }
+    #crosshair::after { top: 0; left: 4px; width: 2px; height: 10px; }
+
+    /* HUD Overlay Layer */
+    #hud-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px;
+      overflow: hidden;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Glassmorphism Panel Base */
+    .glass-panel {
+      background: var(--bg-glass);
+      backdrop-filter: var(--blur-strong);
+      -webkit-backdrop-filter: var(--blur-strong);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
+      color: var(--text-primary);
+      transition: border-color var(--transition-smooth), box-shadow var(--transition-smooth);
+    }
+
+    .glass-panel:hover {
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Top Navigation Bar */
+    .top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 18px;
+      border-radius: var(--radius-xl);
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-heading);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .mode-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .mode-tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .mode-tab:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .mode-tab.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(99, 102, 241, 0.25));
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .stat-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+      animation: pulse-dot 2s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.85); }
+    }
+
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-glass);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--accent-cyan);
+    }
+
+    .btn-icon.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 15px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+      transition: all var(--transition-fast);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.6);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-vr {
+      background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+      box-shadow: 0 4px 14px rgba(236, 72, 153, 0.4);
+    }
+    .btn-vr:hover {
+      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.6);
+    }
+
+    /* Main HUD Body */
+    .main-hud-body {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 18px;
+      flex: 1;
+      margin-top: 12px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      max-width: 1600px;
+      width: 100%;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* Left Controls Panel */
+    .left-tools-panel {
+      width: 320px;
+      max-height: calc(100vh - 180px);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      gap: 14px;
+      padding: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+
+    .left-tools-panel::-webkit-scrollbar { width: 4px; }
+    .left-tools-panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-heading);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 5px;
+    }
+
+    .section-header .icon-tag { color: var(--accent-cyan); }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .control-val {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: monospace;
+    }
+
+    .range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+      transition: background var(--transition-fast);
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--accent-cyan-glow);
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+
+    .range-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+    .segmented-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .segmented-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+    .seg-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      text-align: center;
+    }
+
+    .seg-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .seg-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Disaster Buttons */
+    .disaster-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-disaster {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 9px 6px;
+      border-radius: var(--radius-md);
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-disaster .d-icon { font-size: 16px; }
+
+    .btn-disaster:hover {
+      background: rgba(244, 63, 94, 0.2);
+      border-color: var(--accent-rose);
+      transform: translateY(-1px);
+    }
+
+    .btn-disaster.active {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.4), rgba(225, 29, 72, 0.6));
+      border-color: #f43f5e;
+      box-shadow: 0 0 14px var(--accent-rose-glow);
+      animation: pulse-danger 2s infinite;
+    }
+
+    @keyframes pulse-danger {
+      0%, 100% { box-shadow: 0 0 10px rgba(244, 63, 94, 0.4); }
+      50% { box-shadow: 0 0 20px rgba(244, 63, 94, 0.7); }
+    }
+
+    /* Heatmap Layer Chips */
+    .heatmap-chips {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .heatmap-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-glass);
+      color: var(--text-secondary);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .heatmap-chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+
+    .heatmap-chip.active {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: var(--accent-emerald);
+      color: #ffffff;
+    }
+
+    .heatmap-chip .chip-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Right Analytics Panel */
+    .right-analytics-panel {
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      max-height: calc(100vh - 180px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+
+    .score-card-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(56, 189, 248, 0.08));
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: var(--radius-md);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .score-circle {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 3px solid var(--accent-emerald);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.4);
+      box-shadow: 0 0 14px var(--accent-emerald-glow);
+      flex-shrink: 0;
+    }
+
+    .score-value {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1;
+    }
+
+    .score-max { font-size: 9px; color: var(--text-muted); }
+
+    .score-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .score-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+    }
+
+    .score-status {
+      font-family: var(--font-heading);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+    }
+
+    .score-badge { font-size: 10px; color: var(--text-muted); }
+
+    /* Risk Factor Progress */
+    .risk-factor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .risk-factor-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .risk-factor-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .risk-bar-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .risk-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--accent-emerald);
+      transition: width 0.4s ease, background 0.4s ease;
+    }
+
+    /* Radar Mini-Map */
+    .minimap-container {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .minimap-box {
+      width: 100%;
+      height: 130px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-md);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #minimap-canvas { width: 100%; height: 100%; }
+
+    .minimap-legend {
+      display: flex;
+      justify-content: space-around;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .minimap-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .minimap-legend-item .m-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .camera-controls-guide {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .guide-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kbd-badge {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 10px;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    /* Bottom What-If Dock */
+    .bottom-dock {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-radius: var(--radius-xl);
+    }
+
+    .dock-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-heading);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      white-space: nowrap;
+    }
+
+    .scenario-chips-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px;
+      scrollbar-width: none;
+    }
+    .scenario-chips-row::-webkit-scrollbar { display: none; }
+
+    .scenario-chip-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all var(--transition-fast);
+    }
+
+    .scenario-chip-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--accent-cyan);
+      transform: translateY(-1px);
+    }
+
+    .scenario-chip-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(99, 102, 241, 0.3));
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+
+    /* Spatial Tooltip */
+    .spatial-tooltip {
+      position: absolute;
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: var(--blur-strong);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 12px rgba(56, 189, 248, 0.3);
+      color: var(--text-primary);
+      font-size: 12px;
+      max-width: 270px;
+      z-index: 50;
+      transform: translate(-50%, -100%) translateY(-12px);
+      display: none;
+      animation: fadeInTooltip 0.15s ease-out;
+    }
+
+    .spatial-tooltip::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 6px solid rgba(15, 23, 42, 0.94);
+    }
+
+    @keyframes fadeInTooltip {
+      from { opacity: 0; transform: translate(-50%, -90%) translateY(-12px); }
+      to { opacity: 1; transform: translate(-50%, -100%) translateY(-12px); }
+    }
+
+    .spatial-tooltip h4 {
+      font-family: var(--font-heading);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      margin-bottom: 2px;
+    }
+
+    .spatial-tooltip .tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      margin-bottom: 4px;
+    }
+
+    /* Modal Styling */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(3, 7, 18, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition-smooth);
+    }
+
+    .modal-backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .report-modal {
+      width: 100%;
+      max-width: 900px;
+      max-height: 90vh;
+      background: #0f172a;
+      border: 1px solid var(--border-glass-glow);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px rgba(56, 189, 248, 0.2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUpModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideUpModal {
+      from { transform: translateY(30px) scale(0.97); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      background: rgba(15, 23, 42, 0.8);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .modal-header h2 {
+      font-family: var(--font-heading);
+      font-size: 19px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ffffff, #94a3b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-body {
+      padding: 20px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .report-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .report-card h3 {
+      font-family: var(--font-heading);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .report-disclaimer {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      font-size: 11px;
+      color: #fbbf24;
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      padding: 14px 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    /* Print Styles */
+    @media print {
+      body * { visibility: hidden; }
+      .report-modal, .report-modal * { visibility: visible; }
+      .report-modal {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-width: 100%;
+        background: #ffffff !important;
+        color: #000000 !important;
+        border: none;
+        box-shadow: none;
+      }
+      .modal-footer { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL / WebXR Viewport -->
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+
+  <!-- Spatial 3D Inspection Tooltip -->
+  <div id="spatial-tooltip" class="spatial-tooltip">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 2px;">
+      <h4 style="margin: 0;">Inspection Point</h4>
+      <button id="btn-close-tooltip" style="background: rgba(255,255,255,0.08); border: none; color: #94a3b8; border-radius: 4px; cursor: pointer; font-size: 11px; padding: 2px 6px; line-height: 1;">✕</button>
+    </div>
+    <span class="tag">RISK FACTOR</span>
+    <p class="desc text-secondary" style="font-size: 11px; margin-top: 4px; line-height: 1.4; color: #cbd5e1;"></p>
+  </div>
+
+  <!-- Main Heads-Up Display (HUD) Layer -->
+  <main id="hud-overlay">
+
+    <!-- Top Navigation Bar -->
+    <header class="top-nav glass-panel interactive">
+      <div class="brand-section">
+        <div class="brand-logo">
+          <span>VisionX</span>
+          <span class="brand-badge">VR DIGITAL TWIN</span>
+        </div>
+      </div>
+
+      <!-- Main Navigation Modes -->
+      <nav class="mode-tabs" aria-label="Analysis Modes">
+        <button class="mode-tab active" data-mode="explore" id="tab-explore">
+          <span>🌐</span> Explore Locality
+        </button>
+        <button class="mode-tab" data-mode="environment" id="tab-env">
+          <span>☀️</span> Solar & Wind
+        </button>
+        <button class="mode-tab" data-mode="risk" id="tab-risk">
+          <span>🗺️</span> Risk Heatmaps
+        </button>
+        <button class="mode-tab" data-mode="disaster" id="tab-disaster">
+          <span>⚡</span> Disaster Sim
+        </button>
+      </nav>
+
+      <!-- Right Header Actions -->
+      <div class="header-actions">
+        <div class="stat-pill">
+          <div class="dot"></div>
+          <span>Digital Twin Live</span>
+        </div>
+
+        <button class="btn-icon" id="btn-toggle-sound" title="Toggle Spatial Audio" aria-label="Toggle Sound">
+          🔊
+        </button>
+
+        <button class="btn-primary" id="btn-open-report">
+          📊 Risk Report
+        </button>
+
+        <button class="btn-primary btn-vr" id="btn-enter-vr">
+          🥽 Enter VR
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Center Body -->
+    <section class="main-hud-body">
+
+      <!-- Left Environmental & Simulation Controls -->
+      <aside class="left-tools-panel glass-panel interactive">
+        
+        <!-- Camera Perspectives -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Camera View</span>
+            <span class="icon-tag">🎥</span>
+          </div>
+          <div class="segmented-grid cols-3">
+            <button class="seg-btn active" data-cam="orbit">3D Orbit</button>
+            <button class="seg-btn" data-cam="walk">Walk (WASD)</button>
+            <button class="seg-btn" data-cam="topdown">GIS Map</button>
+          </div>
+        </div>
+
+        <!-- Sunlight & Solar Shadow Engine -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Solar & Shadow Analysis</span>
+            <span class="icon-tag">☀️</span>
+          </div>
+          <div class="control-row">
+            <div class="control-label">
+              <span>Time of Day:</span>
+              <span class="control-val" id="val-time">11:30</span>
+            </div>
+            <input type="range" id="slider-time" class="range-slider" min="6" max="18" step="0.1" value="11.5" />
+          </div>
+          <div class="control-row">
+            <span class="control-label">Seasonal Solstice:</span>
+            <div class="segmented-grid cols-3">
+              <button class="seg-btn active" data-season="summer">Summer</button>
+              <button class="seg-btn" data-season="equinox">Equinox</button>
+              <button class="seg-btn" data-season="winter">Winter</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wind & Atmosphere -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Wind & Aerodynamics</span>
+            <span class="icon-tag">💨</span>
+          </div>
+          <div class="control-row">
+            <div class="control-label">
+              <span>Wind Velocity:</span>
+              <span class="control-val" id="val-wind">18 km/h</span>
+            </div>
+            <input type="range" id="slider-wind" class="range-slider" min="0" max="120" step="2" value="18" />
+          </div>
+        </div>
+
+        <!-- Flood & Drainage Inundation -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Flood & Waterlogging</span>
+            <span class="icon-tag">🌊</span>
+          </div>
+          <div class="control-row">
+            <div class="control-label">
+              <span>Water Inundation Level:</span>
+              <span class="control-val" id="val-flood">0 cm</span>
+            </div>
+            <input type="range" id="slider-flood" class="range-slider" min="0" max="1.5" step="0.05" value="0" />
+          </div>
+        </div>
+
+        <!-- Natural Disaster Simulations -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Natural Disaster Suites</span>
+            <span class="icon-tag">⚠️</span>
+          </div>
+          <div class="disaster-grid">
+            <button class="btn-disaster" data-disaster="flashflood">
+              <span class="d-icon">🌊</span>
+              <span>Flash Flood</span>
+            </button>
+            <button class="btn-disaster" data-disaster="cyclone">
+              <span class="d-icon">🌪️</span>
+              <span>Cyclone Storm</span>
+            </button>
+            <button class="btn-disaster" data-disaster="earthquake">
+              <span class="d-icon">🌋</span>
+              <span>Earthquake</span>
+            </button>
+            <button class="btn-disaster" data-disaster="landslide">
+              <span class="d-icon">⛰️</span>
+              <span>Landslide Risk</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Risk Heatmap Overlays -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Risk Heatmap Overlays</span>
+            <span class="icon-tag">🗺️</span>
+          </div>
+          <div class="heatmap-chips">
+            <div class="heatmap-chip" data-layer="flood">
+              <div class="chip-label">
+                <span>🌊</span>
+                <span>Flood Risk Contours</span>
+              </div>
+              <span style="color: #ef4444; font-size: 10px;">High</span>
+            </div>
+            <div class="heatmap-chip" data-layer="wind">
+              <div class="chip-label">
+                <span>💨</span>
+                <span>Wind Tunnel Vulnerability</span>
+              </div>
+              <span style="color: #f59e0b; font-size: 10px;">Mod</span>
+            </div>
+            <div class="heatmap-chip" data-layer="solar">
+              <div class="chip-label">
+                <span>☀️</span>
+                <span>Sunlight / Shade Heatmap</span>
+              </div>
+              <span style="color: #10b981; font-size: 10px;">Prime</span>
+            </div>
+            <div class="heatmap-chip" data-layer="infra">
+              <div class="chip-label">
+                <span>⚡</span>
+                <span>Infra & Transformer Hazard</span>
+              </div>
+              <span style="color: #f97316; font-size: 10px;">Mod-High</span>
+            </div>
+            <div class="heatmap-chip" data-layer="composite">
+              <div class="chip-label">
+                <span>🚨</span>
+                <span>Composite Multi-Hazard</span>
+              </div>
+              <span style="color: #eab308; font-size: 10px;">Grade B+</span>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+
+      <!-- Right Analytics & GIS Radar Panel -->
+      <aside class="right-analytics-panel glass-panel interactive">
+        
+        <!-- Overall Property Risk Score -->
+        <div class="score-card-hero">
+          <div class="score-circle">
+            <span class="score-value" id="score-main-value">78</span>
+            <span class="score-max">/ 100</span>
+          </div>
+          <div class="score-info">
+            <span class="score-label">Property Resilience</span>
+            <span class="score-status" id="score-main-status">Moderate-Low Risk</span>
+            <span class="score-badge">Grade B+ • Highly Viable</span>
+          </div>
+        </div>
+
+        <!-- Risk Factor Progress Breakdown -->
+        <div class="panel-section">
+          <div class="section-header">
+            <span>Factor Breakdown</span>
+            <span class="icon-tag">📈</span>
+          </div>
+          <div class="risk-factor-list">
+            <div class="risk-factor-item">
+              <div class="risk-factor-header">
+                <span>Flood & Drainage Resilience</span>
+                <span>85%</span>
+              </div>
+              <div class="risk-bar-track">
+                <div class="risk-bar-fill" id="bar-flood" style="width: 85%;"></div>
+              </div>
+            </div>
+
+            <div class="risk-factor-item">
+              <div class="risk-factor-header">
+                <span>Wind & Cyclone Stability</span>
+                <span>74%</span>
+              </div>
+              <div class="risk-bar-track">
+                <div class="risk-bar-fill" id="bar-wind" style="width: 74%;"></div>
+              </div>
+            </div>
+
+            <div class="risk-factor-item">
+              <div class="risk-factor-header">
+                <span>Solar Exposure & Natural Light</span>
+                <span>94%</span>
+              </div>
+              <div class="risk-bar-track">
+                <div class="risk-bar-fill" id="bar-solar" style="width: 94%;"></div>
+              </div>
+            </div>
+
+            <div class="risk-factor-item">
+              <div class="risk-factor-header">
+                <span>Infrastructure & Drainage Quality</span>
+                <span>68%</span>
+              </div>
+              <div class="risk-bar-track">
+                <div class="risk-bar-fill" id="bar-infra" style="width: 68%;"></div>
+              </div>
+            </div>
+
+            <div class="risk-factor-item">
+              <div class="risk-factor-header">
+                <span>Road Accessibility & Transit</span>
+                <span>85%</span>
+              </div>
+              <div class="risk-bar-track">
+                <div class="risk-bar-fill" id="bar-access" style="width: 85%;"></div>
+              </div>
+            </div>
+
+            <div class="risk-factor-item">
+              <div class="risk-factor-header">
+                <span>Seismic & Disaster Vulnerability</span>
+                <span>86%</span>
+              </div>
+              <div class="risk-bar-track">
+                <div class="risk-bar-fill" id="bar-disaster" style="width: 86%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Locality Radar Mini-Map -->
+        <div class="minimap-container">
+          <div class="section-header">
+            <span>Locality Radar</span>
+            <span class="icon-tag">🧭</span>
+          </div>
+          <div class="minimap-box">
+            <canvas id="minimap-canvas"></canvas>
+          </div>
+          <div class="minimap-legend">
+            <div class="minimap-legend-item">
+              <div class="m-dot" style="background: #38bdf8;"></div>
+              <span>Subject Villa</span>
+            </div>
+            <div class="minimap-legend-item">
+              <div class="m-dot" style="background: #10b981;"></div>
+              <span>Player Pos</span>
+            </div>
+            <div class="minimap-legend-item">
+              <div class="m-dot" style="background: #ef4444;"></div>
+              <span>Drain Culvert</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigation Guide -->
+        <div class="camera-controls-guide">
+          <div class="guide-row">
+            <span>Walk Move:</span>
+            <span><span class="kbd-badge">W</span> <span class="kbd-badge">A</span> <span class="kbd-badge">S</span> <span class="kbd-badge">D</span></span>
+          </div>
+          <div class="guide-row">
+            <span>Look / Orbit:</span>
+            <span><span class="kbd-badge">Left Drag</span></span>
+          </div>
+          <div class="guide-row">
+            <span>Inspect Points:</span>
+            <span><span class="kbd-badge">Click Pins</span></span>
+          </div>
+        </div>
+
+      </aside>
+
+    </section>
+
+    <!-- Bottom "What-If" Scenario Sandbox Dock -->
+    <footer class="bottom-dock glass-panel interactive">
+      <div class="dock-title">
+        <span>⚡ What-If Scenarios:</span>
+      </div>
+      <div class="scenario-chips-row">
+        <button class="scenario-chip-btn" data-scenario="monsoon-rain">
+          <span>🌧️</span> Extreme Monsoon (150mm/hr)
+        </button>
+        <button class="scenario-chip-btn" data-scenario="drain-block">
+          <span>🚫</span> Drain Culvert 90% Clogged
+        </button>
+        <button class="scenario-chip-btn" data-scenario="winter-solar">
+          <span>❄️</span> Winter Solstice 8:30 AM Shade
+        </button>
+        <button class="scenario-chip-btn" data-scenario="cyclone-gale">
+          <span>🌪️</span> Category 3 Cyclone Wind (115 km/h)
+        </button>
+        <button class="scenario-chip-btn" data-scenario="major-quake">
+          <span>🌋</span> Magnitude 6.5 Earthquake Tremor
+        </button>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Comprehensive Property Risk Report Modal -->
+  <div class="modal-backdrop" id="report-modal-backdrop">
+    <article class="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <header class="modal-header">
+        <h2 id="report-title">VisionX Digital Twin • Property Risk Assessment Report</h2>
+        <button class="btn-icon" id="btn-close-report" aria-label="Close Report">✕</button>
+      </header>
+
+      <div class="modal-body">
+        <div class="report-grid">
+          <div class="report-card">
+            <h3>📍 Subject Property Metadata</h3>
+            <p style="font-size: 12px; color: #94a3b8; line-height: 1.6;">
+              <strong>Property ID:</strong> VX-2026-VILLA-08<br/>
+              <strong>Type:</strong> 2.5-Story Independent Residence (G+1+Terrace)<br/>
+              <strong>Locality:</strong> Semi-Urban Developing Sector, Block 4<br/>
+              <strong>Compound:</strong> Gated with front driveway & boundary walls<br/>
+              <strong>Rooftop:</strong> 5 kW Solar PV Ready, Dual Sintex Overhead Tanks
+            </p>
+          </div>
+
+          <div class="report-card">
+            <h3>📊 Composite Resilience Score</h3>
+            <div style="display: flex; align-items: center; gap: 14px; margin-top: 4px;">
+              <span id="report-composite-score" style="font-size: 32px; font-weight: 800; color: #10b981; font-family: var(--font-heading);">78/100</span>
+              <div>
+                <strong id="report-composite-status" style="color: #10b981; font-size: 14px;">Moderate-Low Risk</strong>
+                <p style="font-size: 11px; color: #94a3b8;">High purchase viability with minor mitigation</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="report-card">
+          <h3>🔍 Key Environmental & Locality Findings</h3>
+          <ul style="font-size: 12px; color: #cbd5e1; padding-left: 20px; line-height: 1.7;">
+            <li><strong>Drainage & Inundation:</strong> Open drainage channel runs parallel to main access road. Compound plinth level is elevated (+0.45m), preventing ground floor flooding during standard monsoons. However, roadside depression may experience waterlogging up to 35cm during extreme cloudbursts (>100mm/hr).</li>
+            <li><strong>Solar & Thermal Comfort:</strong> Unobstructed southern and western exposure gives 8.4 hours of direct daylight in summer, and 6.2 hours in winter. Excellent rooftop photovoltaic potential.</li>
+            <li><strong>Infrastructure Clearance:</strong> 11kV electrical transformer located 16m east. Adequate buffer, but routine safety checks recommended.</li>
+            <li><strong>Road & Transit Accessibility:</strong> Main road width is 16m; branch road is 10m. Emergency vehicles (fire tenders, ambulances) have clear access. Grocery store and pharmacy within 70m walking distance.</li>
+            <li><strong>Seismic & Wind Resilience:</strong> Reinforced concrete framed structure with standard masonry infill. Stable under simulated Magnitude 6.0 seismic activity.</li>
+          </ul>
+        </div>
+
+        <div class="report-card">
+          <h3>💡 Buyer Recommendations & Actionable Safeguards</h3>
+          <ol style="font-size: 12px; color: #cbd5e1; padding-left: 20px; line-height: 1.7;">
+            <li>Install non-return flap valves on domestic wastewater discharge pipes to prevent open-drain monsoon backflow.</li>
+            <li>Incorporate rainwater harvesting filtration sump in front courtyard to absorb runoff.</li>
+            <li>Ensure compound gate threshold is sealed with a 15cm removable flood barrier during heavy monsoon alerts.</li>
+          </ol>
+        </div>
+
+        <div class="report-disclaimer">
+          <strong>⚠️ Analytical Simulation Disclaimer:</strong> This report is generated by the VisionX Digital Twin analytical simulation platform based on geographical modeling, terrain elevation, urban layout, and environmental physics simulations. It is intended for educational and risk-visualization decision support and does not replace certified structural or civil engineering safety certifications.
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button class="btn-primary" id="btn-print-report">🖨️ Print / Export PDF</button>
+      </footer>
+    </article>
+  </div>
+
+  <!-- Consolidated JavaScript Engine -->
+  <script>
+    /**
+     * VisionX - Immersive VR Real-Estate Environmental & Disaster Digital Twin Engine
+     */
+
+    // Global State
+    const State = {
+      mode: 'explore', // explore | environment | risk | disaster
+      timeOfDay: 11.5, // 06.00 to 18.00 (hours)
+      season: 'summer', // summer | equinox | winter
+      solarIntensity: 1.0,
+      
+      // Wind & Weather
+      windSpeed: 18, // km/h
+      windDirection: 45, // degrees
+      weather: 'clear', // clear | windy | rain | storm
+
+      // Flood & Inundation
+      floodLevel: 0.0, // meters (0 to 1.5m)
+      drainageClogRate: 0.2, // 0 to 1
+
+      // Natural Disasters
+      activeDisaster: 'none', // none | flashflood | cyclone | earthquake | landslide
+      earthquakeIntensity: 0.0, // 0 to 1
+      disasterTime: 0,
+
+      // Heatmap Overlays
+      activeHeatmap: 'none', // none | flood | wind | solar | infra | composite
+
+      // Camera & Navigation
+      cameraMode: 'orbit', // orbit | walk | topdown
+      walkSpeed: 0.25,
+      isVR: false,
+      soundEnabled: true,
+
+      activeMarker: null,
+    };
+
+    // Procedural Canvas Texture Generator
+    class TextureGen {
+      static createAsphaltTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#22262c';
+        ctx.fillRect(0, 0, 512, 512);
+
+        for (let i = 0; i < 40000; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const gray = Math.floor(25 + Math.random() * 35);
+          ctx.fillStyle = `rgb(${gray},${gray},${gray})`;
+          ctx.fillRect(x, y, 1.5, 1.5);
+        }
+
+        ctx.fillStyle = 'rgba(18, 20, 24, 0.7)';
+        ctx.beginPath();
+        ctx.ellipse(140, 220, 30, 20, Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(380, 110, 45, 15, -Math.PI / 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, 'rgba(130, 110, 80, 0.4)');
+        grad.addColorStop(0.12, 'rgba(130, 110, 80, 0)');
+        grad.addColorStop(0.88, 'rgba(130, 110, 80, 0)');
+        grad.addColorStop(1, 'rgba(130, 110, 80, 0.4)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        return texture;
+      }
+
+      static createPlasterTexture(baseColor = '#f5e6d3', grungeColor = '#a8947f') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, 256, 256);
+
+        for (let i = 0; i < 15000; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          ctx.fillStyle = Math.random() > 0.5 ? grungeColor : 'rgba(255,255,255,0.15)';
+          ctx.fillRect(x, y, 1, 1);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        return texture;
+      }
+
+      static createGrassTerrainTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#4a5d3f';
+        ctx.fillRect(0, 0, 512, 512);
+
+        for (let i = 0; i < 30000; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const r = Math.floor(65 + Math.random() * 35);
+          const g = Math.floor(80 + Math.random() * 30);
+          const b = Math.floor(45 + Math.random() * 25);
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(12, 12);
+        return texture;
+      }
+
+      static createSolarPanelTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 256; i += 32) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i, 256);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(0, i);
+          ctx.lineTo(256, i);
+          ctx.stroke();
+        }
+
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      static createShopSignTexture(name, subtitle, bgColor = '#b91c1c') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, 512, 128);
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 36px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(name, 256, 54);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 20px sans-serif';
+        ctx.fillText(subtitle, 256, 95);
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(6, 6, 500, 116);
+
+        return new THREE.CanvasTexture(canvas);
+      }
+    }
+
+    // Web Audio Sound Engine
+    class SoundScapeEngine {
+      constructor() {
+        this.ctx = null;
+        this.rainGain = null;
+        this.windGain = null;
+        this.rumbleGain = null;
+        this.initialized = false;
+      }
+
+      init() {
+        if (this.initialized) return;
+        try {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
+
+          // Rain Noise
+          this.rainNode = this.createNoiseNode();
+          const rainFilter = this.ctx.createBiquadFilter();
+          rainFilter.type = 'lowpass';
+          rainFilter.frequency.setValueAtTime(1400, this.ctx.currentTime);
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+          this.rainNode.connect(rainFilter).connect(this.rainGain).connect(this.masterGain);
+
+          // Wind Noise
+          this.windNode = this.createNoiseNode();
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = 'bandpass';
+          this.windFilter.frequency.setValueAtTime(450, this.ctx.currentTime);
+          this.windFilter.Q.setValueAtTime(3.5, this.ctx.currentTime);
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+          this.windNode.connect(this.windFilter).connect(this.windGain).connect(this.masterGain);
+
+          // Seismic Rumble
+          this.rumbleOsc = this.ctx.createOscillator();
+          this.rumbleOsc.type = 'sawtooth';
+          this.rumbleOsc.frequency.setValueAtTime(42, this.ctx.currentTime);
+          const rumbleFilter = this.ctx.createBiquadFilter();
+          rumbleFilter.type = 'lowpass';
+          rumbleFilter.frequency.setValueAtTime(90, this.ctx.currentTime);
+          this.rumbleGain = this.ctx.createGain();
+          this.rumbleGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+          this.rumbleOsc.connect(rumbleFilter).connect(this.rumbleGain).connect(this.masterGain);
+          this.rumbleOsc.start();
+
+          this.initialized = true;
+        } catch (e) {
+          console.warn('AudioContext not permitted yet:', e);
+        }
+      }
+
+      createNoiseNode() {
+        const bufferSize = 2 * this.ctx.sampleRate;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+          output[i] *= 0.11;
+          b6 = white * 0.115926;
+        }
+        const whiteNoise = this.ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+        whiteNoise.loop = true;
+        whiteNoise.start();
+        return whiteNoise;
+      }
+
+      updateAudio(weather, activeDisaster, windSpeed) {
+        if (!this.initialized || !State.soundEnabled) return;
+        const now = this.ctx.currentTime;
+
+        let targetRain = 0.0;
+        if (weather === 'rain') targetRain = 0.25;
+        if (weather === 'storm' || activeDisaster === 'flashflood' || activeDisaster === 'cyclone') targetRain = 0.65;
+        this.rainGain.gain.setTargetAtTime(targetRain, now, 0.4);
+
+        let targetWind = Math.min(0.8, (windSpeed / 120) * 0.7);
+        if (activeDisaster === 'cyclone') targetWind = 0.85;
+        this.windGain.gain.setTargetAtTime(targetWind, now, 0.4);
+        if (this.windFilter) {
+          this.windFilter.frequency.setTargetAtTime(300 + (windSpeed * 4), now, 0.3);
+        }
+
+        let targetRumble = activeDisaster === 'earthquake' ? 0.6 : 0.0001;
+        this.rumbleGain.gain.setTargetAtTime(targetRumble, now, 0.2);
+      }
+
+      playThunder() {
+        if (!this.initialized || !State.soundEnabled) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(70, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 1.2);
+
+        gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 1.4);
+
+        osc.connect(gain).connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 1.5);
+      }
+
+      playClick() {
+        if (!this.initialized || !State.soundEnabled) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+        osc.connect(gain).connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.09);
+      }
+    }
+
+    // Locality Builder
+    class LocalityBuilder {
+      constructor(scene) {
+        this.scene = scene;
+        this.trees = [];
+        this.wires = [];
+        this.spatialPins = [];
+        this.subjectProperty = null;
+      }
+
+      buildAll() {
+        this.buildTerrain();
+        this.buildRoadNetwork();
+        this.buildOpenDrainageSystem();
+        this.buildSubjectProperty();
+        this.buildSurroundingBuildings();
+        this.buildUtilityPolesAndWires();
+        this.buildCommercialZoneAndShops();
+        this.buildVacantPlotsAndDebris();
+        this.buildVegetation();
+        this.buildVehiclesAndStreetAssets();
+        this.buildSpatialInspectionMarkers();
+      }
+
+      buildTerrain() {
+        const terrainGeo = new THREE.PlaneGeometry(240, 240, 64, 64);
+        terrainGeo.rotateX(-Math.PI / 2);
+
+        const pos = terrainGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          let y = Math.sin(x * 0.04) * 0.4 + Math.cos(z * 0.04) * 0.35;
+          if (x > 10 && x < 35 && z > -20 && z < 40) {
+            y -= 0.45; // Low lying depression
+          }
+          pos.setY(i, y);
+        }
+        terrainGeo.computeVertexNormals();
+
+        const grassMat = new THREE.MeshStandardMaterial({
+          map: TextureGen.createGrassTerrainTexture(),
+          roughness: 0.95,
+          metalness: 0.05,
+          flatShading: true,
+        });
+
+        this.terrain = new THREE.Mesh(terrainGeo, grassMat);
+        this.terrain.receiveShadow = true;
+        this.scene.add(this.terrain);
+      }
+
+      buildRoadNetwork() {
+        const roadMat = new THREE.MeshStandardMaterial({
+          map: TextureGen.createAsphaltTexture(),
+          roughness: 0.88,
+          metalness: 0.12,
+        });
+
+        // Main Road
+        const mainRoadGeo = new THREE.PlaneGeometry(16, 220);
+        mainRoadGeo.rotateX(-Math.PI / 2);
+        mainRoadGeo.rotateY(Math.PI / 2);
+        const mainRoad = new THREE.Mesh(mainRoadGeo, roadMat);
+        mainRoad.position.set(0, 0.08, 0);
+        mainRoad.receiveShadow = true;
+        this.scene.add(mainRoad);
+
+        // Branch Road
+        const branchRoadGeo = new THREE.PlaneGeometry(10, 180);
+        branchRoadGeo.rotateX(-Math.PI / 2);
+        const branchRoad = new THREE.Mesh(branchRoadGeo, roadMat);
+        branchRoad.position.set(-25, 0.09, 10);
+        branchRoad.receiveShadow = true;
+        this.scene.add(branchRoad);
+
+        // Speed Breakers
+        const curbMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.6 });
+        const bumpGeo = new THREE.CylinderGeometry(0.4, 0.4, 15.5, 16, 1, false, 0, Math.PI);
+        bumpGeo.rotateZ(Math.PI / 2);
+        
+        const bump1 = new THREE.Mesh(bumpGeo, curbMat);
+        bump1.position.set(-10, 0.1, 0);
+        bump1.rotation.y = Math.PI / 2;
+        bump1.castShadow = true;
+        this.scene.add(bump1);
+
+        const bump2 = new THREE.Mesh(bumpGeo, curbMat);
+        bump2.position.set(38, 0.1, 0);
+        bump2.rotation.y = Math.PI / 2;
+        bump2.castShadow = true;
+        this.scene.add(bump2);
+      }
+
+      buildOpenDrainageSystem() {
+        const drainWallMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.9 });
+        const drainWaterMat = new THREE.MeshStandardMaterial({
+          color: '#1e3a5f',
+          roughness: 0.2,
+          metalness: 0.8,
+          transparent: true,
+          opacity: 0.85,
+        });
+
+        const createDrainSection = (x, z, length, isHoriz = true) => {
+          const group = new THREE.Group();
+
+          const wallGeo = new THREE.BoxGeometry(isHoriz ? length : 0.25, 0.7, isHoriz ? 0.25 : length);
+          const wall1 = new THREE.Mesh(wallGeo, drainWallMat);
+          wall1.position.set(0, 0.15, isHoriz ? -0.6 : 0);
+          wall1.castShadow = true;
+          group.add(wall1);
+
+          const wall2 = new THREE.Mesh(wallGeo, drainWallMat);
+          wall2.position.set(0, 0.15, isHoriz ? 0.6 : 0);
+          wall2.castShadow = true;
+          group.add(wall2);
+
+          const waterGeo = new THREE.PlaneGeometry(isHoriz ? length : 1.0, isHoriz ? 1.0 : length);
+          waterGeo.rotateX(-Math.PI / 2);
+          const water = new THREE.Mesh(waterGeo, drainWaterMat);
+          water.position.set(0, -0.08, 0);
+          group.add(water);
+
+          for (let s = -length / 2 + 10; s < length / 2; s += 25) {
+            const slabGeo = new THREE.BoxGeometry(isHoriz ? 4 : 1.4, 0.2, isHoriz ? 1.4 : 4);
+            const slab = new THREE.Mesh(slabGeo, drainWallMat);
+            slab.position.set(isHoriz ? s : 0, 0.25, isHoriz ? 0 : s);
+            slab.castShadow = true;
+            slab.receiveShadow = true;
+            group.add(slab);
+          }
+
+          group.position.set(x, 0, z);
+          this.scene.add(group);
+        };
+
+        createDrainSection(0, 8.8, 180, true);
+        createDrainSection(0, -8.8, 180, true);
+        createDrainSection(-30.6, 20, 100, false);
+      }
+
+      buildSubjectProperty() {
+        const propGroup = new THREE.Group();
+        propGroup.name = "SubjectProperty";
+
+        const wallTex = TextureGen.createPlasterTexture('#e2e8f0', '#94a3b8');
+        const accentTex = TextureGen.createPlasterTexture('#0284c7', '#0369a1');
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.7 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.1, metalness: 0.9, transparent: true, opacity: 0.7 });
+        const concreteMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 });
+
+        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.8 });
+        const accentMat = new THREE.MeshStandardMaterial({ map: accentTex, roughness: 0.7 });
+
+        // Ground Floor
+        const gfGeo = new THREE.BoxGeometry(14, 4.2, 12);
+        const gf = new THREE.Mesh(gfGeo, wallMat);
+        gf.position.set(0, 2.1, 0);
+        gf.castShadow = true;
+        gf.receiveShadow = true;
+        propGroup.add(gf);
+
+        // Porch
+        const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 6), concreteMat);
+        porchRoof.position.set(3.5, 3.8, 7.5);
+        porchRoof.castShadow = true;
+        propGroup.add(porchRoof);
+
+        const pillarGeo = new THREE.CylinderGeometry(0.25, 0.25, 3.8, 16);
+        const p1 = new THREE.Mesh(pillarGeo, concreteMat);
+        p1.position.set(6, 1.9, 10);
+        p1.castShadow = true;
+        propGroup.add(p1);
+        const p2 = new THREE.Mesh(pillarGeo, concreteMat);
+        p2.position.set(1, 1.9, 10);
+        p2.castShadow = true;
+        propGroup.add(p2);
+
+        // First Floor
+        const ff = new THREE.Mesh(new THREE.BoxGeometry(13.5, 3.8, 10.5), wallMat);
+        ff.position.set(-0.25, 6.1, -0.75);
+        ff.castShadow = true;
+        ff.receiveShadow = true;
+        propGroup.add(ff);
+
+        // Accent Box
+        const featBox = new THREE.Mesh(new THREE.BoxGeometry(4.5, 5.5, 2.5), accentMat);
+        featBox.position.set(-4, 4.8, 5.2);
+        featBox.castShadow = true;
+        propGroup.add(featBox);
+
+        // Balcony Railing
+        const railing = new THREE.Mesh(new THREE.BoxGeometry(6, 1.1, 0.1), glassMat);
+        railing.position.set(3.5, 4.45, 4.5);
+        propGroup.add(railing);
+
+        // Staircase Headroom & Parapet
+        const stairHead = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.0, 5.0), wallMat);
+        stairHead.position.set(-3.5, 9.5, -2);
+        stairHead.castShadow = true;
+        propGroup.add(stairHead);
+
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(13.8, 1.0, 11), wallMat);
+        parapet.position.set(-0.25, 8.5, -0.5);
+        parapet.castShadow = true;
+        propGroup.add(parapet);
+
+        // Rooftop Water Tank
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 2.0, 24), new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.4 }));
+        tank.position.set(-3.5, 12, -2);
+        tank.castShadow = true;
+        propGroup.add(tank);
+
+        // Solar PV Panels
+        const solarTex = TextureGen.createSolarPanelTexture();
+        const solarMat = new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.9, roughness: 0.2 });
+        const panelGeo = new THREE.BoxGeometry(2.2, 0.1, 4.5);
+        for (let p = 0; p < 3; p++) {
+          const panel = new THREE.Mesh(panelGeo, solarMat);
+          panel.position.set(1.5 + (p * 2.5), 9.4, 0);
+          panel.rotation.x = -Math.PI / 8;
+          panel.castShadow = true;
+          propGroup.add(panel);
+        }
+
+        // Windows
+        const winGeo = new THREE.PlaneGeometry(2.4, 1.8);
+        const w1 = new THREE.Mesh(winGeo, glassMat);
+        w1.position.set(2, 6.2, 4.6);
+        propGroup.add(w1);
+        const w2 = new THREE.Mesh(winGeo, glassMat);
+        w2.position.set(-4, 6.2, 6.5);
+        propGroup.add(w2);
+
+        // Compound Wall & Gate
+        const compWallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
+        const wallFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.0, 0.4), compWallMat);
+        wallFrontLeft.position.set(-7, 1.0, 11);
+        wallFrontLeft.castShadow = true;
+        propGroup.add(wallFrontLeft);
+
+        const wallFrontRight = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.0, 0.4), compWallMat);
+        wallFrontRight.position.set(7.5, 1.0, 11);
+        wallFrontRight.castShadow = true;
+        propGroup.add(wallFrontRight);
+
+        const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.0, 22), compWallMat);
+        wallLeft.position.set(-10.2, 1.0, 0);
+        wallLeft.castShadow = true;
+        propGroup.add(wallLeft);
+
+        const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.0, 22), compWallMat);
+        wallRight.position.set(10.2, 1.0, 0);
+        wallRight.castShadow = true;
+        propGroup.add(wallRight);
+
+        const wallBack = new THREE.Mesh(new THREE.BoxGeometry(20.8, 2.0, 0.4), compWallMat);
+        wallBack.position.set(0, 1.0, -11);
+        wallBack.castShadow = true;
+        propGroup.add(wallBack);
+
+        const gate = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.8, 0.1), woodMat);
+        gate.position.set(0.5, 0.9, 11);
+        gate.castShadow = true;
+        propGroup.add(gate);
+
+        propGroup.position.set(8, 0, 24);
+        this.scene.add(propGroup);
+        this.subjectProperty = propGroup;
+      }
+
+      buildSurroundingBuildings() {
+        const wallColors = [
+          { base: '#fef3c7', grunge: '#d97706' },
+          { base: '#e0e7ff', grunge: '#4338ca' },
+          { base: '#dcfce7', grunge: '#15803d' },
+          { base: '#fee2e2', grunge: '#b91c1c' },
+          { base: '#f3f4f6', grunge: '#4b5563' },
+        ];
+
+        const glassMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.1, metalness: 0.8 });
+        const acMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.7 });
+
+        const createHouse = (x, z, width, height, depth, rotY = 0, colorIdx = 0) => {
+          const group = new THREE.Group();
+          const col = wallColors[colorIdx % wallColors.length];
+          const mat = new THREE.MeshStandardMaterial({
+            map: TextureGen.createPlasterTexture(col.base, col.grunge),
+            roughness: 0.85,
+          });
+
+          const bodyGeo = new THREE.BoxGeometry(width, height, depth);
+          const body = new THREE.Mesh(bodyGeo, mat);
+          body.position.y = height / 2;
+          body.castShadow = true;
+          body.receiveShadow = true;
+          group.add(body);
+
+          const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.6, 16), new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }));
+          tank.position.set(width * 0.2, height + 0.8, depth * 0.2);
+          tank.castShadow = true;
+          group.add(tank);
+
+          const ac = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.4), acMat);
+          ac.position.set(width / 2 + 0.2, height * 0.6, 0);
+          group.add(ac);
+
+          const winGeo = new THREE.PlaneGeometry(1.6, 1.4);
+          const win1 = new THREE.Mesh(winGeo, glassMat);
+          win1.position.set(0, height * 0.7, depth / 2 + 0.05);
+          group.add(win1);
+
+          group.position.set(x, 0, z);
+          group.rotation.y = rotY;
+          this.scene.add(group);
+        };
+
+        createHouse(-18, 25, 12, 10, 14, 0, 1);
+        createHouse(-38, 25, 14, 11, 14, 0, 3);
+        createHouse(32, 25, 13, 9.5, 13, 0, 2);
+        createHouse(-20, -26, 15, 12, 14, Math.PI, 0);
+        createHouse(6, -26, 14, 13.5, 15, Math.PI, 4);
+        createHouse(30, -26, 16, 11, 14, Math.PI, 1);
+        createHouse(-55, -28, 12, 8.5, 12, Math.PI, 2);
+        createHouse(58, 25, 14, 10, 14, 0, 3);
+        createHouse(62, -26, 15, 14, 16, Math.PI, 0);
+      }
+
+      buildCommercialZoneAndShops() {
+        const shopGroup = new THREE.Group();
+        const kiranaMat = new THREE.MeshStandardMaterial({
+          map: TextureGen.createPlasterTexture('#fef08a', '#ca8a04'),
+          roughness: 0.8,
+        });
+
+        const kiranaBody = new THREE.Mesh(new THREE.BoxGeometry(11, 5, 9), kiranaMat);
+        kiranaBody.position.set(0, 2.5, 0);
+        kiranaBody.castShadow = true;
+        shopGroup.add(kiranaBody);
+
+        const signMat = new THREE.MeshBasicMaterial({
+          map: TextureGen.createShopSignTexture('ANNAPURNA GROCERY & PROVISIONS', 'Daily Fresh • Dairy • General Store', '#b91c1c'),
+        });
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 1.8), signMat);
+        sign.position.set(0, 4.2, 4.55);
+        shopGroup.add(sign);
+
+        const awningGeo = new THREE.PlaneGeometry(8.5, 2.8);
+        awningGeo.rotateX(Math.PI / 4);
+        const awning = new THREE.Mesh(awningGeo, new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.7, side: THREE.DoubleSide }));
+        awning.position.set(0, 3.2, 5.5);
+        awning.castShadow = true;
+        shopGroup.add(awning);
+
+        const pharmSignMat = new THREE.MeshBasicMaterial({
+          map: TextureGen.createShopSignTexture('CITY CARE PHARMACY & CLINIC', '24/7 Medicines • First Aid • Emergency', '#047857'),
+        });
+        const pharmBody = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 9), kiranaMat);
+        pharmBody.position.set(10.5, 2.5, 0);
+        pharmBody.castShadow = true;
+        shopGroup.add(pharmBody);
+
+        const pharmSign = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 1.8), pharmSignMat);
+        pharmSign.position.set(10.5, 4.2, 4.55);
+        shopGroup.add(pharmSign);
+
+        shopGroup.position.set(-60, 0, 22);
+        this.scene.add(shopGroup);
+      }
+
+      buildVacantPlotsAndDebris() {
+        const plotGroup = new THREE.Group();
+
+        const moundGeo = new THREE.ConeGeometry(4.5, 1.8, 16);
+        const sandMat = new THREE.MeshStandardMaterial({ color: '#a8947f', roughness: 0.95 });
+        const mound = new THREE.Mesh(moundGeo, sandMat);
+        mound.position.set(4, 0.9, 0);
+        mound.castShadow = true;
+        plotGroup.add(mound);
+
+        const brickMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.9 });
+        for (let i = 0; i < 3; i++) {
+          const stack = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 1.5), brickMat);
+          stack.position.set(-2 + (i * 1.5), 0.6, -2);
+          stack.castShadow = true;
+          plotGroup.add(stack);
+        }
+
+        plotGroup.position.set(50, 0, -25);
+        this.scene.add(plotGroup);
+      }
+
+      buildUtilityPolesAndWires() {
+        const poleMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.8 });
+        const transMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 });
+        const wireMat = new THREE.LineBasicMaterial({ color: '#090d16', linewidth: 1.5 });
+
+        const polePositions = [
+          { x: -70, z: 7.8 },
+          { x: -35, z: 7.8 },
+          { x: 0, z: 7.8 },
+          { x: 35, z: 7.8 },
+          { x: 70, z: 7.8 },
+        ];
+
+        const poleTops = [];
+
+        polePositions.forEach((pos, idx) => {
+          const poleGroup = new THREE.Group();
+          
+          const colGeo = new THREE.CylinderGeometry(0.2, 0.28, 9.5, 12);
+          const col = new THREE.Mesh(colGeo, poleMat);
+          col.position.y = 4.75;
+          col.castShadow = true;
+          poleGroup.add(col);
+
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.15, 0.15), poleMat);
+          cross.position.set(0, 8.8, 0);
+          poleGroup.add(cross);
+
+          const lampArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8), poleMat);
+          lampArm.position.set(0.6, 7.8, 0);
+          lampArm.rotation.z = -Math.PI / 4;
+          poleGroup.add(lampArm);
+
+          const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+          lampBulb.position.set(1.2, 7.2, 0);
+          poleGroup.add(lampBulb);
+
+          if (idx === 2) {
+            const transBox = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 1.2), transMat);
+            transBox.position.set(0, 5.5, 0);
+            transBox.castShadow = true;
+            poleGroup.add(transBox);
+          }
+
+          poleGroup.position.set(pos.x, 0, pos.z);
+          this.scene.add(poleGroup);
+          poleTops.push(new THREE.Vector3(pos.x, 8.8, pos.z));
+        });
+
+        for (let i = 0; i < poleTops.length - 1; i++) {
+          const pA = poleTops[i];
+          const pB = poleTops[i + 1];
+
+          [-0.8, 0, 0.8].forEach(offset => {
+            const curvePoints = [];
+            const segments = 16;
+            for (let j = 0; j <= segments; j++) {
+              const t = j / segments;
+              const x = THREE.MathUtils.lerp(pA.x, pB.x, t);
+              const z = THREE.MathUtils.lerp(pA.z, pB.z, t) + offset;
+              const sag = Math.sin(t * Math.PI) * 1.2;
+              const y = THREE.MathUtils.lerp(pA.y, pB.y, t) - sag;
+              curvePoints.push(new THREE.Vector3(x, y, z));
+            }
+
+            const wireGeo = new THREE.BufferGeometry().setFromPoints(curvePoints);
+            const wire = new THREE.Line(wireGeo, wireMat);
+            this.scene.add(wire);
+            this.wires.push(wire);
+          });
+        }
+      }
+
+      buildVegetation() {
+        const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.9 });
+        const leafColors = ['#15803d', '#166534', '#14532d', '#4d7c0f'];
+
+        const createTree = (x, z, scale = 1) => {
+          const group = new THREE.Group();
+
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * scale, 0.5 * scale, 4.5 * scale, 8), trunkMat);
+          trunk.position.y = 2.25 * scale;
+          trunk.castShadow = true;
+          group.add(trunk);
+
+          const leafMat = new THREE.MeshStandardMaterial({
+            color: leafColors[Math.floor(Math.random() * leafColors.length)],
+            roughness: 0.8,
+            flatShading: true,
+          });
+
+          const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8 * scale, 1), leafMat);
+          canopy.position.y = 5.2 * scale;
+          canopy.castShadow = true;
+          group.add(canopy);
+
+          const subCanopy1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.0 * scale, 1), leafMat);
+          subCanopy1.position.set(1.4 * scale, 4.4 * scale, 0.8 * scale);
+          subCanopy1.castShadow = true;
+          group.add(subCanopy1);
+
+          group.position.set(x, 0, z);
+          this.scene.add(group);
+          this.trees.push(group);
+        };
+
+        createTree(22, 16, 1.1);
+        createTree(-4, 15, 0.95);
+        createTree(24, 38, 1.25);
+        createTree(-45, 12, 1.0);
+        createTree(-10, -14, 1.2);
+        createTree(22, -15, 1.15);
+        createTree(45, -12, 1.3);
+      }
+
+      buildVehiclesAndStreetAssets() {
+        const rickshawGroup = new THREE.Group();
+        const rickYellowMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.4 });
+        const rickGreenMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.5 });
+        const rickBlackMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.8 });
+
+        const rickLower = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 2.6), rickGreenMat);
+        rickLower.position.y = 0.6;
+        rickLower.castShadow = true;
+        rickshawGroup.add(rickLower);
+
+        const rickHood = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 2.0), rickYellowMat);
+        rickHood.position.set(0, 1.45, -0.2);
+        rickHood.castShadow = true;
+        rickshawGroup.add(rickHood);
+
+        const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 16);
+        wheelGeo.rotateZ(Math.PI / 2);
+        const wFront = new THREE.Mesh(wheelGeo, rickBlackMat);
+        wFront.position.set(0, 0.3, 1.1);
+        rickshawGroup.add(wFront);
+
+        const wRearL = new THREE.Mesh(wheelGeo, rickBlackMat);
+        wRearL.position.set(-0.75, 0.3, -0.8);
+        rickshawGroup.add(wRearL);
+
+        const wRearR = new THREE.Mesh(wheelGeo, rickBlackMat);
+        wRearR.position.set(0.75, 0.3, -0.8);
+        rickshawGroup.add(wRearR);
+
+        rickshawGroup.position.set(-5, 0, 4.5);
+        rickshawGroup.rotation.y = -Math.PI / 12;
+        this.scene.add(rickshawGroup);
+
+        const carGroup = new THREE.Group();
+        const carMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.3, metalness: 0.7 });
+        const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 4.2), carMat);
+        carBody.position.y = 0.65;
+        carBody.castShadow = true;
+        carGroup.add(carBody);
+
+        carGroup.position.set(-25, 0, -8);
+        carGroup.rotation.y = Math.PI / 2;
+        this.scene.add(carGroup);
+      }
+
+      buildSpatialInspectionMarkers() {
+        const markersData = [
+          {
+            id: 'pin-drain',
+            title: 'Open Drainage & Overflow Vulnerability',
+            tag: 'HYGIENE & INUNDATION RISK',
+            category: 'drainage',
+            pos: new THREE.Vector3(0, 2.2, 8.8),
+            color: '#ef4444',
+            details: 'Open concrete drain prone to monsoon blockages, mosquito breeding, and wastewater backflow during heavy downpours (>50mm/hr).'
+          },
+          {
+            id: 'pin-transformer',
+            title: 'High-Voltage Transformer (11 kV)',
+            tag: 'ELECTRICAL HAZARD',
+            category: 'infra',
+            pos: new THREE.Vector3(0, 6.2, 7.8),
+            color: '#f59e0b',
+            details: 'Heavy 11kV step-down transformer situated 16m from subject property gate. Safety clearance is tight; occasional voltage fluctuations reported.'
+          },
+          {
+            id: 'pin-road',
+            title: 'Road Access & Waterlogging Dip',
+            tag: 'ACCESSIBILITY ALERT',
+            category: 'road',
+            pos: new THREE.Vector3(20, 2.0, 0),
+            color: '#f97316',
+            details: 'Natural topographic depression on main road. Water accumulates up to 35cm during monsoons, rendering low-clearance vehicles stranded.'
+          },
+          {
+            id: 'pin-construction',
+            title: 'Active Construction & Vacant Plot',
+            tag: 'NOISE & DUST POLLUTION',
+            category: 'environment',
+            pos: new THREE.Vector3(50, 2.5, -25),
+            color: '#eab308',
+            details: 'Adjacent vacant plot with uncontained gravel and sand piles. High particulate matter (PM10) exposure during dry windy afternoons.'
+          },
+          {
+            id: 'pin-solar',
+            title: 'Optimal Rooftop Solar Exposure',
+            tag: 'ENVIRONMENTAL ASSET',
+            category: 'solar',
+            pos: new THREE.Vector3(9.5, 10.5, 24),
+            color: '#10b981',
+            details: 'Unobstructed southern and western solar horizon. Estimated 4.8 kWh/m²/day potential for 5kW rooftop solar PV array.'
+          },
+          {
+            id: 'pin-commercial',
+            title: 'Annapurna Grocery & Daily Provisions',
+            tag: 'COMMERCIAL PROXIMITY',
+            category: 'commercial',
+            pos: new THREE.Vector3(-60, 4.8, 22),
+            color: '#38bdf8',
+            details: 'Convenient 60m walking distance to daily groceries, fresh produce, and household essentials. Generates moderate daytime foot traffic.'
+          },
+          {
+            id: 'pin-pharmacy',
+            title: 'City Care 24/7 Pharmacy & Clinic',
+            tag: 'HEALTHCARE ACCESSIBILITY',
+            category: 'medical',
+            pos: new THREE.Vector3(-49.5, 4.8, 22),
+            color: '#10b981',
+            details: 'Immediate 24-hour access to emergency medications, first-aid support, and basic healthcare supplies within 70m.'
+          },
+          {
+            id: 'pin-transit',
+            title: 'Local Auto-Rickshaw Transit Stand',
+            tag: 'PUBLIC TRANSIT ACCESS',
+            category: 'transit',
+            pos: new THREE.Vector3(-5, 2.2, 4.5),
+            color: '#facc15',
+            details: 'Direct last-mile public transit point connecting to regional highway and metro stations with 5-min frequency.'
+          }
+        ];
+
+        markersData.forEach(data => {
+          const pinGroup = new THREE.Group();
+          pinGroup.userData = data;
+
+          const headGeo = new THREE.OctahedronGeometry(0.65, 0);
+          const headMat = new THREE.MeshStandardMaterial({
+            color: data.color,
+            emissive: data.color,
+            emissiveIntensity: 0.6,
+            roughness: 0.2,
+          });
+          const head = new THREE.Mesh(headGeo, headMat);
+          head.position.y = 0.8;
+          pinGroup.add(head);
+
+          const ringGeo = new THREE.RingGeometry(0.5, 0.75, 16);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: data.color,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.7,
+          });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.y = 0.05;
+          pinGroup.add(ring);
+
+          pinGroup.position.copy(data.pos);
+          this.scene.add(pinGroup);
+          this.spatialPins.push(pinGroup);
+        });
+      }
+    }
+
+    // Solar & Sky Engine
+    class SolarAtmosphereEngine {
+      constructor(scene, renderer) {
+        this.scene = scene;
+        this.renderer = renderer;
+
+        this.sunLight = new THREE.DirectionalLight(0xfffaed, 1.4);
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.width = 2048;
+        this.sunLight.shadow.mapSize.height = 2048;
+        this.sunLight.shadow.camera.near = 5;
+        this.sunLight.shadow.camera.far = 280;
+        const d = 90;
+        this.sunLight.shadow.camera.left = -d;
+        this.sunLight.shadow.camera.right = d;
+        this.sunLight.shadow.camera.top = d;
+        this.sunLight.shadow.camera.bottom = -d;
+        this.sunLight.shadow.bias = -0.0003;
+        this.scene.add(this.sunLight);
+
+        this.ambientLight = new THREE.AmbientLight(0x64748b, 0.5);
+        this.scene.add(this.ambientLight);
+
+        this.hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x334155, 0.45);
+        this.scene.add(this.hemiLight);
+
+        const sunGeo = new THREE.SphereGeometry(4, 16, 16);
+        this.sunMesh = new THREE.Mesh(sunGeo, new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+        this.scene.add(this.sunMesh);
+
+        const skyGeo = new THREE.SphereGeometry(300, 32, 16);
+        this.skyMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.BackSide });
+        this.skyDome = new THREE.Mesh(skyGeo, this.skyMat);
+        this.scene.add(this.skyDome);
+      }
+
+      update(timeOfDay, season, weather, activeDisaster) {
+        const hourAngle = ((timeOfDay - 6) / 12) * Math.PI;
+        const isDay = timeOfDay >= 5.5 && timeOfDay <= 18.5;
+
+        let elevationAngle = Math.sin(hourAngle);
+        let azimuthAngle = Math.cos(hourAngle);
+
+        let seasonOffset = 0;
+        if (season === 'summer') seasonOffset = 0.25;
+        if (season === 'winter') seasonOffset = -0.28;
+
+        const sunDistance = 140;
+        const sunY = Math.max(2, (elevationAngle + seasonOffset) * sunDistance);
+        const sunX = -azimuthAngle * sunDistance;
+        const sunZ = (season === 'winter' ? 35 : (season === 'summer' ? -20 : 0));
+
+        this.sunLight.position.set(sunX, sunY, sunZ);
+        this.sunMesh.position.set(sunX, sunY, sunZ);
+
+        let skyColor = new THREE.Color('#38bdf8');
+        let lightColor = new THREE.Color('#ffffff');
+        let lightIntensity = 1.3;
+        let ambientIntensity = 0.55;
+
+        if (timeOfDay < 6.5 || timeOfDay > 17.5) {
+          skyColor.set('#fdba74');
+          lightColor.set('#f97316');
+          lightIntensity = 0.9;
+        } else if (timeOfDay < 8.0 || timeOfDay > 16.5) {
+          skyColor.set('#7dd3fc');
+          lightColor.set('#fed7aa');
+          lightIntensity = 1.1;
+        }
+
+        if (weather === 'storm' || activeDisaster === 'cyclone' || activeDisaster === 'flashflood') {
+          skyColor.set('#1e293b');
+          lightColor.set('#94a3b8');
+          lightIntensity = 0.35;
+          ambientIntensity = 0.3;
+        } else if (weather === 'rain') {
+          skyColor.set('#64748b');
+          lightColor.set('#cbd5e1');
+          lightIntensity = 0.65;
+          ambientIntensity = 0.45;
+        }
+
+        this.skyMat.color.copy(skyColor);
+        this.sunLight.color.copy(lightColor);
+        this.sunLight.intensity = isDay ? lightIntensity : 0.05;
+        this.ambientLight.intensity = ambientIntensity;
+        this.renderer.setClearColor(skyColor);
+      }
+    }
+
+    // Fluid & Wind Engine
+    class FluidWindEngine {
+      constructor(scene) {
+        this.scene = scene;
+
+        const floodGeo = new THREE.PlaneGeometry(240, 240, 32, 32);
+        floodGeo.rotateX(-Math.PI / 2);
+        this.floodMat = new THREE.MeshStandardMaterial({
+          color: '#0284c7',
+          roughness: 0.15,
+          metalness: 0.85,
+          transparent: true,
+          opacity: 0.82,
+        });
+        this.floodPlane = new THREE.Mesh(floodGeo, this.floodMat);
+        this.floodPlane.position.y = -2.0;
+        this.scene.add(this.floodPlane);
+
+        this.windParticleCount = 1200;
+        const windGeo = new THREE.BufferGeometry();
+        const windPos = new Float32Array(this.windParticleCount * 3);
+
+        for (let i = 0; i < this.windParticleCount; i++) {
+          windPos[i * 3] = (Math.random() - 0.5) * 180;
+          windPos[i * 3 + 1] = 0.5 + Math.random() * 18;
+          windPos[i * 3 + 2] = (Math.random() - 0.5) * 180;
+        }
+
+        windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
+        this.windMat = new THREE.PointsMaterial({
+          color: '#38bdf8',
+          size: 0.6,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+        });
+        this.windPoints = new THREE.Points(windGeo, this.windMat);
+        this.scene.add(this.windPoints);
+
+        this.rainCount = 4500;
+        const rainGeo = new THREE.BufferGeometry();
+        const rainPos = new Float32Array(this.rainCount * 3);
+        for (let i = 0; i < this.rainCount; i++) {
+          rainPos[i * 3] = (Math.random() - 0.5) * 180;
+          rainPos[i * 3 + 1] = Math.random() * 50;
+          rainPos[i * 3 + 2] = (Math.random() - 0.5) * 180;
+        }
+        rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+        this.rainMat = new THREE.PointsMaterial({
+          color: '#93c5fd',
+          size: 0.45,
+          transparent: true,
+          opacity: 0.0,
+        });
+        this.rainPoints = new THREE.Points(rainGeo, this.rainMat);
+        this.scene.add(this.rainPoints);
+
+        this.lightningLight = new THREE.PointLight(0xe0f2fe, 0, 300);
+        this.lightningLight.position.set(0, 60, 0);
+        this.scene.add(this.lightningLight);
+      }
+
+      update(delta, windSpeed, windDirDeg, floodLevel, weather, activeDisaster) {
+        const targetY = floodLevel > 0.02 ? floodLevel - 0.2 : -2.0;
+        this.floodPlane.position.y = THREE.MathUtils.lerp(this.floodPlane.position.y, targetY, delta * 2.5);
+
+        if (activeDisaster === 'flashflood' || floodLevel > 0.8) {
+          this.floodMat.color.set('#78350f');
+        } else {
+          this.floodMat.color.set('#0284c7');
+        }
+
+        const rad = (windDirDeg * Math.PI) / 180;
+        const speedFactor = (windSpeed / 30) * 1.5;
+        const dirX = Math.cos(rad) * speedFactor;
+        const dirZ = Math.sin(rad) * speedFactor;
+
+        const pos = this.windPoints.geometry.attributes.position;
+        for (let i = 0; i < this.windParticleCount; i++) {
+          let x = pos.getX(i) + dirX;
+          let y = pos.getY(i) + Math.sin(x * 0.1) * 0.04;
+          let z = pos.getZ(i) + dirZ;
+
+          if (x > 90) x = -90;
+          if (x < -90) x = 90;
+          if (z > 90) z = -90;
+          if (z < -90) z = 90;
+
+          pos.setXYZ(i, x, y, z);
+        }
+        pos.needsUpdate = true;
+
+        const isRaining = weather === 'rain' || weather === 'storm' || activeDisaster === 'flashflood' || activeDisaster === 'cyclone';
+        this.rainMat.opacity = THREE.MathUtils.lerp(this.rainMat.opacity, isRaining ? 0.75 : 0.0, delta * 3);
+
+        if (isRaining) {
+          const rPos = this.rainPoints.geometry.attributes.position;
+          const rainFallSpeed = (weather === 'storm' || activeDisaster === 'cyclone') ? 42 : 24;
+          for (let i = 0; i < this.rainCount; i++) {
+            let rx = rPos.getX(i) + dirX * 0.4;
+            let ry = rPos.getY(i) - rainFallSpeed * delta;
+            let rz = rPos.getZ(i) + dirZ * 0.4;
+
+            if (ry < 0) {
+              ry = 45 + Math.random() * 5;
+              rx = (Math.random() - 0.5) * 180;
+              rz = (Math.random() - 0.5) * 180;
+            }
+            rPos.setXYZ(i, rx, ry, rz);
+          }
+          rPos.needsUpdate = true;
+        }
+      }
+
+      triggerLightning() {
+        this.lightningLight.intensity = 18;
+        setTimeout(() => { this.lightningLight.intensity = 2; }, 60);
+        setTimeout(() => { this.lightningLight.intensity = 14; }, 120);
+        setTimeout(() => { this.lightningLight.intensity = 0; }, 240);
+      }
+    }
+
+    // Heatmap Engine
+    class RiskHeatmapEngine {
+      constructor(scene) {
+        this.scene = scene;
+
+        const heatGeo = new THREE.PlaneGeometry(240, 240, 64, 64);
+        heatGeo.rotateX(-Math.PI / 2);
+
+        this.heatCanvas = document.createElement('canvas');
+        this.heatCanvas.width = 512;
+        this.heatCanvas.height = 512;
+        this.heatCtx = this.heatCanvas.getContext('2d');
+
+        this.heatTexture = new THREE.CanvasTexture(this.heatCanvas);
+        this.heatMat = new THREE.MeshBasicMaterial({
+          map: this.heatTexture,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+
+        this.heatMesh = new THREE.Mesh(heatGeo, this.heatMat);
+        this.heatMesh.position.y = 0.16;
+        this.scene.add(this.heatMesh);
+      }
+
+      renderLayer(layerType) {
+        const ctx = this.heatCtx;
+        ctx.clearRect(0, 0, 512, 512);
+
+        if (layerType === 'none') {
+          this.heatMat.opacity = 0.0;
+          this.heatTexture.needsUpdate = true;
+          return;
+        }
+
+        this.heatMat.opacity = 0.72;
+
+        const drawGradientCircle = (cx, cy, radius, startColor, endColor = 'rgba(0,0,0,0)') => {
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+          grad.addColorStop(0, startColor);
+          grad.addColorStop(1, endColor);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        if (layerType === 'flood') {
+          drawGradientCircle(256, 256, 120, 'rgba(239, 68, 68, 0.85)');
+          drawGradientCircle(320, 280, 160, 'rgba(249, 115, 22, 0.75)');
+          drawGradientCircle(270, 310, 80, 'rgba(234, 179, 8, 0.65)');
+          drawGradientCircle(150, 150, 140, 'rgba(16, 185, 129, 0.55)');
+        } else if (layerType === 'wind') {
+          drawGradientCircle(320, 200, 100, 'rgba(239, 68, 68, 0.8)');
+          drawGradientCircle(200, 260, 90, 'rgba(249, 115, 22, 0.7)');
+          drawGradientCircle(256, 310, 120, 'rgba(16, 185, 129, 0.6)');
+        } else if (layerType === 'solar') {
+          drawGradientCircle(220, 300, 90, 'rgba(59, 130, 246, 0.7)');
+          drawGradientCircle(270, 310, 80, 'rgba(234, 179, 8, 0.8)');
+          drawGradientCircle(350, 250, 130, 'rgba(234, 179, 8, 0.75)');
+        } else if (layerType === 'infra') {
+          drawGradientCircle(256, 275, 75, 'rgba(239, 68, 68, 0.85)');
+          drawGradientCircle(380, 200, 110, 'rgba(249, 115, 22, 0.75)');
+          drawGradientCircle(180, 300, 100, 'rgba(16, 185, 129, 0.6)');
+        } else if (layerType === 'composite') {
+          drawGradientCircle(256, 265, 110, 'rgba(239, 68, 68, 0.85)');
+          drawGradientCircle(320, 270, 130, 'rgba(249, 115, 22, 0.75)');
+          drawGradientCircle(270, 310, 75, 'rgba(234, 179, 8, 0.65)');
+          drawGradientCircle(160, 180, 150, 'rgba(16, 185, 129, 0.6)');
+        }
+
+        this.heatTexture.needsUpdate = true;
+      }
+    }
+
+    // Disaster Manager
+    class DisasterManager {
+      constructor(locality, fluidEngine, soundEngine, camera) {
+        this.locality = locality;
+        this.fluidEngine = fluidEngine;
+        this.soundEngine = soundEngine;
+        this.camera = camera;
+        this.quakeTimer = 0;
+      }
+
+      trigger(disasterType) {
+        State.activeDisaster = disasterType;
+
+        if (disasterType === 'flashflood') {
+          State.weather = 'storm';
+          State.floodLevel = 1.2;
+          State.drainageClogRate = 0.85;
+          State.activeHeatmap = 'flood';
+        } else if (disasterType === 'cyclone') {
+          State.weather = 'storm';
+          State.windSpeed = 115;
+          State.windDirection = 85;
+          State.floodLevel = 0.45;
+          State.activeHeatmap = 'wind';
+        } else if (disasterType === 'earthquake') {
+          State.earthquakeIntensity = 1.0;
+          this.quakeTimer = 6.0;
+          State.activeHeatmap = 'composite';
+        } else if (disasterType === 'landslide') {
+          State.weather = 'rain';
+          State.floodLevel = 0.6;
+          State.activeHeatmap = 'composite';
+        } else {
+          State.activeDisaster = 'none';
+          State.weather = 'clear';
+          State.floodLevel = 0.0;
+          State.windSpeed = 18;
+          State.earthquakeIntensity = 0.0;
+          State.activeHeatmap = 'none';
+        }
+
+        updateUIControls();
+      }
+
+      update(delta) {
+        if (State.activeDisaster === 'cyclone') {
+          this.locality.trees.forEach((tree, idx) => {
+            tree.rotation.z = Math.sin(Date.now() * 0.008 + idx) * 0.15;
+          });
+          if (Math.random() < 0.015) {
+            this.fluidEngine.triggerLightning();
+            this.soundEngine.playThunder();
+          }
+        } else if (State.activeDisaster === 'earthquake' && this.quakeTimer > 0) {
+          this.quakeTimer -= delta;
+          const tremor = Math.sin(Date.now() * 0.06) * 0.35 * (this.quakeTimer / 6.0);
+          this.camera.position.x += (Math.random() - 0.5) * tremor;
+          this.camera.position.y += (Math.random() - 0.5) * tremor;
+
+          if (this.quakeTimer <= 0) {
+            State.activeDisaster = 'none';
+            State.earthquakeIntensity = 0.0;
+            updateUIControls();
+          }
+        } else {
+          this.locality.trees.forEach(tree => {
+            tree.rotation.z = THREE.MathUtils.lerp(tree.rotation.z, 0, delta * 3);
+          });
+        }
+      }
+    }
+
+    // Property Risk Score Calculator
+    class PropertyScoreEngine {
+      static calculateScores() {
+        let floodScore = Math.max(20, Math.round(92 - (State.floodLevel * 45) - (State.drainageClogRate * 25)));
+        let windScore = Math.max(30, Math.round(88 - (State.windSpeed / 120) * 45));
+        let solarScore = State.season === 'winter' ? 82 : 94;
+        let infraScore = Math.round(68 - (State.drainageClogRate * 20));
+        let accessScore = State.floodLevel > 0.4 ? 35 : 85;
+        let disasterScore = State.activeDisaster !== 'none' ? 42 : 86;
+
+        let compositeScore = Math.round(
+          (floodScore * 0.25) +
+          (windScore * 0.15) +
+          (solarScore * 0.15) +
+          (infraScore * 0.15) +
+          (accessScore * 0.15) +
+          (disasterScore * 0.15)
+        );
+
+        let statusText = 'Low Risk';
+        if (compositeScore < 50) statusText = 'Critical Risk';
+        else if (compositeScore < 70) statusText = 'Moderate Risk';
+
+        return {
+          composite: compositeScore,
+          status: statusText,
+          flood: floodScore,
+          wind: windScore,
+          solar: solarScore,
+          infra: infraScore,
+          access: accessScore,
+          disaster: disasterScore,
+        };
+      }
+    }
+
+    // Main VisionX Application Bootstrap
+    let scene, camera, renderer, locality, solarEngine, fluidEngine, heatmapEngine, disasterManager, soundEngine;
+    let orbitControls, clock;
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const keys = { w: false, a: false, s: false, d: false };
+
+    function initVisionX() {
+      const container = document.getElementById('canvas-container');
+      clock = new THREE.Clock();
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 500);
+      camera.position.set(24, 18, 48);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+      orbitControls.enableDamping = true;
+      orbitControls.dampingFactor = 0.05;
+      orbitControls.maxPolarAngle = Math.PI / 2 - 0.02;
+      orbitControls.target.set(8, 4, 24);
+      orbitControls.update();
+
+      soundEngine = new SoundScapeEngine();
+      locality = new LocalityBuilder(scene);
+      locality.buildAll();
+
+      solarEngine = new SolarAtmosphereEngine(scene, renderer);
+      fluidEngine = new FluidWindEngine(scene);
+      heatmapEngine = new RiskHeatmapEngine(scene);
+      disasterManager = new DisasterManager(locality, fluidEngine, soundEngine, camera);
+
+      setupWebXR();
+      setupEventListeners();
+      updateUIControls();
+      renderScorecard();
+
+      renderer.setAnimationLoop(animate);
+    }
+
+    function setupWebXR() {
+      const vrBtn = document.getElementById('btn-enter-vr');
+      if (!vrBtn) return;
+      vrBtn.style.display = 'flex';
+
+      const enterVRFallback = () => {
+        soundEngine.init();
+        soundEngine.playClick();
+        setCameraMode('walk');
+        document.querySelectorAll('[data-cam]').forEach(b => {
+          b.classList.toggle('active', b.dataset.cam === 'walk');
+        });
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      };
+
+      if ('xr' in navigator) {
+        navigator.xr.isSessionSupported('immersive-vr').then(supported => {
+          if (supported) {
+            vrBtn.addEventListener('click', () => {
+              soundEngine.init();
+              if (!renderer.xr.isPresenting) {
+                navigator.xr.requestSession('immersive-vr', {
+                  optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+                }).then(session => {
+                  renderer.xr.setSession(session);
+                  State.isVR = true;
+                }).catch(enterVRFallback);
+              }
+            });
+          } else {
+            vrBtn.addEventListener('click', enterVRFallback);
+          }
+        }).catch(() => {
+          vrBtn.addEventListener('click', enterVRFallback);
+        });
+      } else {
+        vrBtn.addEventListener('click', enterVRFallback);
+      }
+    }
+
+    function animate() {
+      const delta = clock.getDelta();
+
+      solarEngine.update(State.timeOfDay, State.season, State.weather, State.activeDisaster);
+      fluidEngine.update(delta, State.windSpeed, State.windDirection, State.floodLevel, State.weather, State.activeDisaster);
+      disasterManager.update(delta);
+      soundEngine.updateAudio(State.weather, State.activeDisaster, State.windSpeed);
+
+      locality.spatialPins.forEach((pin, idx) => {
+        pin.children[0].rotation.y += delta * 1.5;
+        pin.position.y = pin.userData.pos.y + Math.sin(Date.now() * 0.003 + idx) * 0.2;
+      });
+
+      if (State.cameraMode === 'walk') {
+        handleWalkMovement(delta);
+      } else {
+        orbitControls.update();
+      }
+
+      drawMiniMap();
+      renderer.render(scene, camera);
+    }
+
+    function handleWalkMovement(delta) {
+      const moveDir = new THREE.Vector3();
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+
+      const side = new THREE.Vector3(-forward.z, 0, forward.x);
+
+      if (keys.w) moveDir.add(forward);
+      if (keys.s) moveDir.sub(forward);
+      if (keys.d) moveDir.add(side);
+      if (keys.a) moveDir.sub(side);
+
+      if (moveDir.lengthSq() > 0) {
+        moveDir.normalize().multiplyScalar(State.walkSpeed * (delta * 60));
+        camera.position.add(moveDir);
+        orbitControls.target.add(moveDir);
+      }
+
+      camera.position.y = 1.75;
+    }
+
+    function drawMiniMap() {
+      const canvas = document.getElementById('minimap-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width = canvas.clientWidth;
+      const h = canvas.height = canvas.clientHeight;
+
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 20) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 20) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      const worldToMap = (wx, wz) => {
+        const scale = 0.8;
+        return {
+          x: w / 2 + (wx * scale),
+          y: h / 2 + (wz * scale)
+        };
+      };
+
+      ctx.fillStyle = '#1e293b';
+      const r1 = worldToMap(-90, -8);
+      const r2 = worldToMap(90, 8);
+      ctx.fillRect(0, r1.y, w, r2.y - r1.y);
+
+      const prop = worldToMap(8, 24);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(prop.x - 12, prop.y - 12, 24, 24);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.fillRect(prop.x - 12, prop.y - 12, 24, 24);
+
+      const camP = worldToMap(camera.position.x, camera.position.z);
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(camP.x, camP.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(camP.x, camP.y);
+      ctx.lineTo(camP.x + forward.x * 12, camP.y + forward.z * 12);
+      ctx.stroke();
+    }
+
+    function setupEventListeners() {
+      window.addEventListener('resize', onWindowResize);
+      window.addEventListener('click', () => { soundEngine.init(); }, { once: true });
+
+      document.querySelectorAll('.mode-tab').forEach(tab => {
+        tab.addEventListener('click', e => {
+          soundEngine.playClick();
+          document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+          const btn = e.currentTarget;
+          btn.classList.add('active');
+          State.mode = btn.dataset.mode;
+          handleModeChange(State.mode);
+        });
+      });
+
+      const timeSlider = document.getElementById('slider-time');
+      const timeDisplay = document.getElementById('val-time');
+      timeSlider.addEventListener('input', e => {
+        State.timeOfDay = parseFloat(e.target.value);
+        const hrs = Math.floor(State.timeOfDay);
+        const mins = Math.floor((State.timeOfDay - hrs) * 60);
+        timeDisplay.textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+      });
+
+      document.querySelectorAll('[data-season]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          soundEngine.playClick();
+          document.querySelectorAll('[data-season]').forEach(b => b.classList.remove('active'));
+          e.currentTarget.classList.add('active');
+          State.season = e.currentTarget.dataset.season;
+        });
+      });
+
+      const windSlider = document.getElementById('slider-wind');
+      const windDisplay = document.getElementById('val-wind');
+      windSlider.addEventListener('input', e => {
+        State.windSpeed = parseInt(e.target.value, 10);
+        windDisplay.textContent = `${State.windSpeed} km/h`;
+      });
+
+      const floodSlider = document.getElementById('slider-flood');
+      const floodDisplay = document.getElementById('val-flood');
+      floodSlider.addEventListener('input', e => {
+        State.floodLevel = parseFloat(e.target.value);
+        floodDisplay.textContent = `${Math.round(State.floodLevel * 100)} cm`;
+        renderScorecard();
+      });
+
+      document.querySelectorAll('.btn-disaster').forEach(btn => {
+        btn.addEventListener('click', e => {
+          soundEngine.playClick();
+          const targetDisaster = e.currentTarget.dataset.disaster;
+          if (State.activeDisaster === targetDisaster) {
+            disasterManager.trigger('none');
+          } else {
+            disasterManager.trigger(targetDisaster);
+          }
+        });
+      });
+
+      document.querySelectorAll('.heatmap-chip').forEach(chip => {
+        chip.addEventListener('click', e => {
+          soundEngine.playClick();
+          const layer = e.currentTarget.dataset.layer;
+          if (State.activeHeatmap === layer) {
+            State.activeHeatmap = 'none';
+          } else {
+            State.activeHeatmap = layer;
+          }
+          heatmapEngine.renderLayer(State.activeHeatmap);
+          updateUIControls();
+        });
+      });
+
+      document.querySelectorAll('[data-cam]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          soundEngine.playClick();
+          document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+          e.currentTarget.classList.add('active');
+          setCameraMode(e.currentTarget.dataset.cam);
+        });
+      });
+
+      document.querySelectorAll('.scenario-chip-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          soundEngine.playClick();
+          triggerWhatIfScenario(e.currentTarget.dataset.scenario);
+        });
+      });
+
+      const soundBtn = document.getElementById('btn-toggle-sound');
+      soundBtn.addEventListener('click', () => {
+        State.soundEnabled = !State.soundEnabled;
+        soundBtn.classList.toggle('active', State.soundEnabled);
+        soundEngine.updateAudio(State.weather, State.activeDisaster, State.windSpeed);
+      });
+
+      const reportBtn = document.getElementById('btn-open-report');
+      const reportModal = document.getElementById('report-modal-backdrop');
+      const closeReportBtn = document.getElementById('btn-close-report');
+      const printReportBtn = document.getElementById('btn-print-report');
+
+      reportBtn.addEventListener('click', () => {
+        soundEngine.playClick();
+        populateReportModal();
+        reportModal.classList.add('active');
+      });
+
+      closeReportBtn.addEventListener('click', () => {
+        reportModal.classList.remove('active');
+      });
+
+      if (printReportBtn) {
+        printReportBtn.addEventListener('click', () => {
+          window.print();
+        });
+      }
+
+      const closeTooltipBtn = document.getElementById('btn-close-tooltip');
+      if (closeTooltipBtn) {
+        closeTooltipBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          document.getElementById('spatial-tooltip').style.display = 'none';
+        });
+      }
+
+      window.addEventListener('pointerdown', onPointerClick);
+
+      window.addEventListener('keydown', e => {
+        if (e.key === 'w' || e.key === 'W') keys.w = true;
+        if (e.key === 'a' || e.key === 'A') keys.a = true;
+        if (e.key === 's' || e.key === 'S') keys.s = true;
+        if (e.key === 'd' || e.key === 'D') keys.d = true;
+      });
+
+      window.addEventListener('keyup', e => {
+        if (e.key === 'w' || e.key === 'W') keys.w = false;
+        if (e.key === 'a' || e.key === 'A') keys.a = false;
+        if (e.key === 's' || e.key === 'S') keys.s = false;
+        if (e.key === 'd' || e.key === 'D') keys.d = false;
+      });
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function setCameraMode(mode) {
+      State.cameraMode = mode;
+      const crosshair = document.getElementById('crosshair');
+
+      if (mode === 'walk') {
+        camera.position.set(8, 1.75, 36);
+        orbitControls.target.set(8, 1.75, 24);
+        crosshair.style.display = 'block';
+      } else if (mode === 'topdown') {
+        camera.position.set(8, 110, 24.1);
+        orbitControls.target.set(8, 0, 24);
+        crosshair.style.display = 'none';
+      } else {
+        camera.position.set(24, 18, 48);
+        orbitControls.target.set(8, 4, 24);
+        crosshair.style.display = 'none';
+      }
+    }
+
+    function handleModeChange(mode) {
+      if (mode === 'environment') {
+        State.activeHeatmap = 'solar';
+      } else if (mode === 'risk') {
+        State.activeHeatmap = 'composite';
+      } else if (mode === 'disaster') {
+        disasterManager.trigger('flashflood');
+      } else {
+        State.activeHeatmap = 'none';
+        disasterManager.trigger('none');
+      }
+      heatmapEngine.renderLayer(State.activeHeatmap);
+      updateUIControls();
+    }
+
+    function triggerWhatIfScenario(scenario) {
+      if (scenario === 'monsoon-rain') {
+        State.weather = 'storm';
+        State.floodLevel = 0.85;
+        State.drainageClogRate = 0.75;
+        State.activeHeatmap = 'flood';
+      } else if (scenario === 'drain-block') {
+        State.weather = 'rain';
+        State.floodLevel = 1.1;
+        State.drainageClogRate = 0.95;
+        State.activeHeatmap = 'flood';
+      } else if (scenario === 'winter-solar') {
+        State.timeOfDay = 8.5;
+        State.season = 'winter';
+        State.weather = 'clear';
+        State.floodLevel = 0.0;
+        State.activeHeatmap = 'solar';
+      } else if (scenario === 'cyclone-gale') {
+        disasterManager.trigger('cyclone');
+      } else if (scenario === 'major-quake') {
+        disasterManager.trigger('earthquake');
+      }
+      heatmapEngine.renderLayer(State.activeHeatmap);
+      updateUIControls();
+      renderScorecard();
+    }
+
+    function onPointerClick(e) {
+      if (e.target.closest('#hud-overlay') || e.target.closest('.modal-backdrop') || e.target.closest('#spatial-tooltip')) return;
+
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(locality.spatialPins, true);
+      const tooltip = document.getElementById('spatial-tooltip');
+
+      if (intersects.length > 0) {
+        let root = intersects[0].object;
+        while (root.parent && !root.userData.title) {
+          root = root.parent;
+        }
+
+        if (root.userData.title) {
+          soundEngine.playClick();
+          tooltip.querySelector('h4').textContent = root.userData.title;
+          tooltip.querySelector('.tag').textContent = root.userData.tag;
+          tooltip.querySelector('.desc').textContent = root.userData.details;
+          tooltip.style.display = 'block';
+          tooltip.style.left = `${e.clientX}px`;
+          tooltip.style.top = `${e.clientY}px`;
+          return;
+        }
+      }
+
+      tooltip.style.display = 'none';
+    }
+
+    function updateUIControls() {
+      document.getElementById('slider-time').value = State.timeOfDay;
+      const hrs = Math.floor(State.timeOfDay);
+      const mins = Math.floor((State.timeOfDay - hrs) * 60);
+      document.getElementById('val-time').textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+
+      document.getElementById('slider-wind').value = State.windSpeed;
+      document.getElementById('val-wind').textContent = `${State.windSpeed} km/h`;
+
+      document.getElementById('slider-flood').value = State.floodLevel;
+      document.getElementById('val-flood').textContent = `${Math.round(State.floodLevel * 100)} cm`;
+
+      document.querySelectorAll('.btn-disaster').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.disaster === State.activeDisaster);
+      });
+
+      document.querySelectorAll('.heatmap-chip').forEach(chip => {
+        chip.classList.toggle('active', chip.dataset.layer === State.activeHeatmap);
+      });
+
+      renderScorecard();
+    }
+
+    function renderScorecard() {
+      const scores = PropertyScoreEngine.calculateScores();
+
+      const scoreVal = document.getElementById('score-main-value');
+      const scoreStat = document.getElementById('score-main-status');
+      if (scoreVal) scoreVal.textContent = scores.composite;
+      if (scoreStat) scoreStat.textContent = scores.status;
+
+      const updateBar = (id, val) => {
+        const bar = document.getElementById(id);
+        if (!bar) return;
+        bar.style.width = `${val}%`;
+        if (val < 50) bar.style.background = 'var(--risk-crit)';
+        else if (val < 75) bar.style.background = 'var(--risk-mod)';
+        else bar.style.background = 'var(--risk-low)';
+      };
+
+      updateBar('bar-flood', scores.flood);
+      updateBar('bar-wind', scores.wind);
+      updateBar('bar-solar', scores.solar);
+      updateBar('bar-infra', scores.infra);
+      updateBar('bar-access', scores.access);
+      updateBar('bar-disaster', scores.disaster);
+    }
+
+    function populateReportModal() {
+      const scores = PropertyScoreEngine.calculateScores();
+      const compEl = document.getElementById('report-composite-score');
+      const statEl = document.getElementById('report-composite-status');
+      if (compEl) compEl.textContent = `${scores.composite}/100`;
+      if (statEl) statEl.textContent = scores.status;
+    }
+
+    window.addEventListener('DOMContentLoaded', initVisionX);
+  </script>
+</body>
+</html>
